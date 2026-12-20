@@ -1,0 +1,49 @@
+name: Verify Fenceplan
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Verify linked criteria and browser journeys
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p artifacts
+          set -o pipefail
+          npm run verify 2>&1 | tee artifacts/verification.log
+      - name: Retain browser proof and failure traces
+        if: always()
+        id: evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Link evidence in the PR check summary
+        if: always()
+        run: |
+          echo '### Fenceplan browser verification' >> "$GITHUB_STEP_SUMMARY"
+          echo '[Download the report, screenshots and traces](${{ steps.evidence.outputs.artifact-url }})' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Extract the ZIP and open the top-level index.html inside the run folder. The probe folder contains the expected negative control.' >> "$GITHUB_STEP_SUMMARY"
+          find artifacts -name checklist.md -exec cat {} \; >> "$GITHUB_STEP_SUMMARY"

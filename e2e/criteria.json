@@ -1,0 +1,11 @@
+{
+  "2": {
+    "APP-1": "Open the built app in a fresh browser context. Start blank and Try example are usable without login. Opening either renders a distinct planner state.",
+    "APP-2": "On a 390 px phone the summary and primary action stay reachable with no horizontal page scroll. At desktop width the drawing and settings sit side by side."
+  },
+  "3": {
+    "QA-1": "Prove the harness on the blank and example paths from #2. Open the report and follow every link to the correct state. Verify the two viewport screenshots are distinct and readable.",
+    "QA-2": "Exercise a deliberately failing browser assertion. The report shows the failed step, its screenshot and trace, and leaves the item unchecked.",
+    "QA-3": "Run an adversarial pass on the example with a narrow viewport and a reload. Record attempted actions, observable results and any reproducible defect."
+  }
+}
