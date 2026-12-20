@@ -34,10 +34,12 @@ for (const [issue, criteria] of Object.entries(issues))
   }
 const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 const run = sha + '/' + (process.env.GITHUB_RUN_ID || 'local') + '-' + randomUUID();
-const root = resolve('artifacts', run);
+const latest = resolve('artifacts/latest');
+fs.mkdirSync('artifacts', { recursive: true });
+const root = fs.mkdtempSync(resolve('artifacts/.run-'));
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } });
 const origin = server.resolvedUrls.local[0];
-console.log('Isolated preview', origin, ...(capture ? ['Evidence', root] : []));
+console.log('Isolated preview', origin);
 async function suite(name, args, expected) {
   const dir = join(root, name);
   fs.mkdirSync(dir, { recursive: true });
@@ -85,7 +87,7 @@ async function suite(name, args, expected) {
     if (code !== 0 || review.problems.length || data.errors.length)
       throw Error(
         capture
-          ? 'Incomplete browser evidence. Open ' + dir + '/index.html'
+          ? 'Incomplete browser evidence. Open ' + join(latest, name, 'index.html')
           : 'Browser checks failed',
       );
   }
@@ -99,6 +101,23 @@ try {
   if (capture) await verifyLocalEvidence(app, expected);
 } finally {
   await server.close();
+  if (capture) {
+    const index = join(root, 'index.html');
+    if (!fs.existsSync(index)) {
+      const links = ['app', 'probe', 'report']
+        .filter((name) => fs.existsSync(join(root, name, 'index.html')))
+        .map((name) => `<p><a href="${name}/index.html">${name}</a></p>`);
+      fs.writeFileSync(
+        index,
+        '<h1>Verification incomplete</h1>See the terminal for errors.' + links.join(''),
+      );
+    }
+    fs.rmSync(latest, { recursive: true, force: true });
+    fs.renameSync(root, latest);
+    console.log('Browser report', join(latest, 'index.html'));
+  } else {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 }
 
 async function verifyLocalEvidence(app, expected) {
@@ -139,5 +158,5 @@ async function verifyLocalEvidence(app, expected) {
     ),
   ];
   fs.writeFileSync(join(root, 'checklist.md'), summary.join('\n') + '\n');
-  console.log('Verified', final.rows.length, 'browser criteria. Open', join(root, 'index.html'));
+  console.log('Verified', final.rows.length, 'browser criteria.');
 }
