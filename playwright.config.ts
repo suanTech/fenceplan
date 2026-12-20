@@ -8,8 +8,8 @@ export default defineConfig({
   expect: { timeout: 4500 },
   use: {
     baseURL: process.env.PREVIEW_URL ?? 'http://127.0.0.1:4173',
-    trace: 'retain-on-failure',
-    screenshot: 'only-on-failure',
+    trace: process.env.CI ? 'off' : 'retain-on-failure',
+    screenshot: process.env.CI ? 'off' : 'only-on-failure',
     reducedMotion: 'reduce',
   },
   projects: [

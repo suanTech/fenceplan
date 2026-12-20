@@ -11,4 +11,4 @@ npm run dev
 
 Start with a failing Playwright journey. Link the issue in the PR, mirror its browser IDs in `e2e/criteria.json` and use `prove` for each visible outcome. Keep styles in `src/lib/ui`.
 
-Run `npm run verify` for lint, types, build and browser checks. Open `artifacts/<commit>/<run>/index.html` or download the CI report. The probe deliberately fails to test failure reporting.
+Run `npm run verify` for lint, types, build and browser checks. CI runs browser assertions without screenshots or traces. Locally, open `artifacts/<commit>/<run>/index.html` to review screenshots. The local probe deliberately fails to test failure reporting.

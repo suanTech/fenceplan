@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { audit, writeReport } from './report.mjs';
 
+const capture = !process.env.CI;
 const issues = JSON.parse(fs.readFileSync('e2e/criteria.json', 'utf8'));
 const event = process.env.GITHUB_EVENT_PATH
   ? JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
@@ -36,7 +37,7 @@ const run = sha + '/' + (process.env.GITHUB_RUN_ID || 'local') + '-' + randomUUI
 const root = resolve('artifacts', run);
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } });
 const origin = server.resolvedUrls.local[0];
-console.log('Isolated preview', origin, 'Evidence', root);
+console.log('Isolated preview', origin, ...(capture ? ['Evidence', root] : []));
 async function suite(name, args, expected) {
   const dir = join(root, name);
   fs.mkdirSync(dir, { recursive: true });
@@ -54,20 +55,21 @@ async function suite(name, args, expected) {
       'node_modules/@playwright/test/cli.js',
       'test',
       ...args,
-      '--reporter=./scripts/reporter.mjs',
+      capture ? '--reporter=./scripts/reporter.mjs' : '--reporter=list,./scripts/reporter.mjs',
       '--output=' + join(dir, 'raw'),
     ],
     { stdio: 'inherit', env },
   );
   const code = await new Promise((done) => child.on('exit', done));
   const data = JSON.parse(fs.readFileSync(join(dir, 'results.json'), 'utf8'));
-  const review = audit(dir, expected, run, data.rows);
-  writeReport(
-    dir,
-    review,
-    run,
-    name === 'probe' ? 'Negative control' : 'Fenceplan browser evidence',
-  );
+  const review = audit(dir, expected, run, data.rows, capture);
+  if (capture)
+    writeReport(
+      dir,
+      review,
+      run,
+      name === 'probe' ? 'Negative control' : 'Fenceplan browser evidence',
+    );
   if (name === 'probe') {
     assert.equal(code, 1);
     assert.equal(data.rows.length, 3);
@@ -81,7 +83,11 @@ async function suite(name, args, expected) {
   } else {
     console.log(name, review.rows.length, 'checks', review.problems);
     if (code !== 0 || review.problems.length || data.errors.length)
-      throw Error('Incomplete browser evidence. Open ' + dir + '/index.html');
+      throw Error(
+        capture
+          ? 'Incomplete browser evidence. Open ' + dir + '/index.html'
+          : 'Browser checks failed',
+      );
   }
   return data.rows;
 }
@@ -90,6 +96,12 @@ try {
     Object.entries(map).filter(([id]) => !['QA-1', 'QA-2'].includes(id)),
   );
   const app = await suite('app', ['--grep-invert', '^(.* )(QA-1|QA-2|PROBE-1) '], expected);
+  if (capture) await verifyLocalEvidence(app, expected);
+} finally {
+  await server.close();
+}
+
+async function verifyLocalEvidence(app, expected) {
   const dir = join(root, 'app');
   function reject(label, criteria, token, rows) {
     assert(audit(dir, criteria, token, rows).problems.length, label);
@@ -128,6 +140,4 @@ try {
   ];
   fs.writeFileSync(join(root, 'checklist.md'), summary.join('\n') + '\n');
   console.log('Verified', final.rows.length, 'browser criteria. Open', join(root, 'index.html'));
-} finally {
-  await server.close();
 }

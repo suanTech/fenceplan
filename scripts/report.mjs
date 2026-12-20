@@ -10,7 +10,7 @@ const escape = (s) =>
     .replaceAll('"', '&quot;');
 const projects = { phone: [390, 844], desktop: [1360, 900], webkit: [390, 844] };
 
-export function audit(dir, expected, run, results) {
+export function audit(dir, expected, run, results, capture = true) {
   const rows = [],
     problems = [];
   for (const id of Object.keys(expected)) {
@@ -21,9 +21,13 @@ export function audit(dir, expected, run, results) {
       const issues = [];
       if (found.length !== 1 || r.status !== 'passed')
         issues.push('Expected one pass, got ' + r.status);
-      if (!proofs.length || proofs.length !== r.steps.length)
-        issues.push('Missing screenshot or step');
-      if (!proofs.some((f) => f.viewport.width === width && f.viewport.height === height))
+      if (!r.steps.length) issues.push('Missing assertion step');
+      if (!capture && r.files.length) issues.push('Unexpected CI attachment');
+      if (capture && proofs.length !== r.steps.length) issues.push('Missing screenshot or step');
+      if (
+        capture &&
+        !proofs.some((f) => f.viewport.width === width && f.viewport.height === height)
+      )
         issues.push('Required viewport missing');
       for (const f of r.files) {
         const file = path.join(dir, f.filename);

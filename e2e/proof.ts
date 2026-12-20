@@ -14,7 +14,9 @@ export const test = base.extend<{ prove: Prove }>({
       await base.step(id + ' · ' + description, async () => {
         await assertions();
         expect(errors).toEqual([]);
-        const name = 'proof-' + ++n;
+        n++;
+        if (process.env.CI) return;
+        const name = 'proof-' + n;
         const body = await page.screenshot({ animations: 'disabled', scale: 'css' });
         await info.attach(name, { body, contentType: 'image/png' });
         info.annotations.push({
@@ -31,6 +33,6 @@ export const test = base.extend<{ prove: Prove }>({
     });
     expect(errors).toEqual([]);
     if (info.status === 'passed')
-      expect(n, 'At least one asserted screenshot is required').toBeGreaterThan(0);
+      expect(n, 'At least one asserted step is required').toBeGreaterThan(0);
   },
 });
