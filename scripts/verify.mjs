@@ -72,6 +72,25 @@ async function suite(name, args, expected) {
       run,
       name === 'probe' ? 'Negative control' : 'Fenceplan browser evidence',
     );
+  else {
+    const lines = [
+      '## Browser checks',
+      '',
+      '| Journey | Browser | Result | Steps run |',
+      '|---|---|---|---|',
+    ];
+    for (const row of review.rows) {
+      const result = row.issues.length ? '❌ ' + row.issues.join(', ') : '✅ Passed';
+      const steps = row.steps
+        .map((step) => step.replace(row.id + ' · ', '').replaceAll('|', '&#124;'))
+        .join('<br>');
+      lines.push(`| ${row.id} | ${row.project} | ${result} | ${steps || 'None'} |`);
+    }
+    const summary = lines.join('\n') + '\n';
+    console.log(summary);
+    if (process.env.GITHUB_STEP_SUMMARY)
+      fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+  }
   if (name === 'probe') {
     assert.equal(code, 1);
     assert.equal(data.rows.length, 3);
