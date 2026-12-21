@@ -134,24 +134,41 @@ test('UI-3 planner hierarchy, drawing and sticky summary', async ({ page, prove 
   const start = (await summary.boundingBox())!;
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Add bay' }).click();
   await page.evaluate(() => window.scrollTo(0, 0));
-  await prove('Five bay measurements remain separated and selectable', async () => {
-    await expect(summary).toContainText('10,800 mm');
+  async function checkFive(coverage: string) {
+    await expect(summary).toContainText(coverage);
     const labels = drawing.getByRole('button', { name: /Edit bay/ });
     await expect(labels).toHaveCount(5);
     let right = 0;
     for (const label of await labels.all()) {
       await expect(label).toBeInViewport({ ratio: 1 });
       await expect(label).toBeEnabled();
+      await label.click({ trial: true });
       const box = (await label.boundingBox())!;
       expect(box.x).toBeGreaterThan(right);
       right = box.x + box.width;
     }
+  }
+  await prove('Five bay measurements remain separated and selectable', () =>
+    checkFive('10,800 mm'),
+  );
+  await drawing.getByRole('button', { name: 'Edit bay 5' }).click();
+  const fifth = page.getByLabel('Bay 5 width');
+  await expect(fifth).toBeFocused();
+  await fifth.fill('2150');
+  await fifth.press('Enter');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await prove('Editing Bay 5 preserves all five drawing controls', () => checkFive('10,850 mm'));
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await prove('Undo restores Bay 5 and keeps all five drawing controls', async () => {
+    await expect(fifth).toHaveValue('2100');
+    await checkFive('10,800 mm');
   });
   for (let i = 3; i < 10; i++) await page.getByRole('button', { name: 'Add bay' }).click();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await prove('Summary stays pinned when scrolling a long bay list', async () => {
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await expect(summary).toContainText('25,500 mm');
+    await expect(drawing.getByRole('button', { name: /Edit bay/ })).toHaveCount(12);
     await expect(summary).toBeInViewport({ ratio: 1 });
     expect((await summary.boundingBox())!.y).toBeCloseTo(start.y, 0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

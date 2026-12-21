@@ -21,9 +21,17 @@
     nails,
     ground,
   } = $derived(elevation(widths));
+  let paperWidth = $state(0);
+  // Keep controls together in bay order when even one number cannot fit over its bay.
+  let separate = $derived(
+    paperWidth > 0 &&
+      bays.some(
+        (b) => (paperWidth * b.labelWidth) / 100 < Math.max(48, fmt.format(b.width).length * 9 + 8),
+      ),
+  );
 </script>
 
-<div class="paper">
+<div class="paper" bind:clientWidth={paperWidth}>
   <svg
     viewBox="0 0 680 370"
     role="img"
@@ -80,21 +88,22 @@
       <rect x={capX} y={capY} width={capWidth} height="4" fill="#cb9359" stroke="#81532f" />
     {/each}
   </svg>
-  {#each bays as b, i (i)}
-    {#if b.w > 117}
+  <div class={{ separate }}>
+    {#each bays as b, i (i)}
       <button
         disabled={!select}
         aria-label={'Edit bay ' + (i + 1)}
         onclick={() => select?.(i)}
         class={{ active: active === i }}
-        style:max-width={b.labelWidth + '%'}
+        style:max-width={separate ? undefined : b.labelWidth + '%'}
         style:left={b.labelX + '%'}
         style:top={labelY + '%'}
       >
-        {fmt.format(b.width)} mm
+        {#if separate}Bay {i + 1} ·
+        {/if}{fmt.format(b.width)} mm
       </button>
-    {/if}
-  {/each}
+    {/each}
+  </div>
 </div>
 
 <style>
@@ -118,6 +127,17 @@
     line-height: 1.2;
     font-size: clamp(11px, 1.2vw, 15px);
     box-shadow: 0 2px 4px #0001;
+  }
+  .separate {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .separate button {
+    position: static;
+    transform: none;
+    min-height: 44px;
   }
   button:disabled {
     opacity: 1;

@@ -1,7 +1,20 @@
 import { test, expect } from './proof';
 
 test('APP-1 open either starting point', async ({ page, prove }) => {
-  await page.goto('/');
+  // Hold hydration until we know the server-rendered actions cannot swallow clicks.
+  const scripts = Promise.withResolvers<void>();
+  await page.route('**/*.js', async (route) => {
+    await scripts.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto('/', { waitUntil: 'commit' });
+    for (const name of ['Start blank', 'Try example'])
+      await expect(page.getByRole('button', { name })).toBeDisabled();
+  } finally {
+    scripts.resolve();
+  }
+  await page.waitForLoadState();
   await prove('Start blank and Try example are available without signing in', async () => {
     await expect(page.getByRole('button', { name: 'Start blank' })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Try example' })).toBeEnabled();

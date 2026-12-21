@@ -30,6 +30,11 @@ async function check(filePath, source, forbidden) {
 }
 
 const components = [
+  '<svelte:head><link {...{rel:"stylesheet", href:"https://example.com/a.css"}} /></svelte:head>',
+  '<svelte:head><link {...{rel:"alternate StyleSheet"}} href="/site.css" /></svelte:head>',
+  '<script>function fade(){return {duration:100, css:t=>"opacity: "+t}}</script><div transition:fade></div>',
+  '<svg><linearGradient id="paint"><stop stop-color="red" /></linearGradient></svg>',
+  '<svg><stop {...{"stop-opacity":0.6}} /></svg>',
   '<svg><path {...{fill:"red"}} /></svg>',
   '<svg><path {...{["stroke"]:"blue"}} /></svg>',
   '<svg><circle {...{"fill-opacity":0.4}} /></svg>',
@@ -55,6 +60,15 @@ const components = [
   '<svg><path fill="red" stroke="black" /></svg>',
 ];
 const scripts = [
+  'export const options = ["row-wrapper hidden"];',
+  'export const options = ["rowWrapper flex"];',
+  'export const layout = ["bay flex", "rowWrapper hidden"];',
+  'export const layout = ["bay flex"];',
+  'export const layout = ["rowWrapper hidden"];',
+  'export function fade(el:Element){const frames=[{opacity:0},{opacity:1}]; el.animate(frames,1000)}',
+  'export function fade(el:Element){const frames={transform:["scale(2)","none"]}; el.animate(frames,1000)}',
+  'export function fade(){return {duration:100,css(t:number){return "opacity: "+t}}}',
+  'document.body.setAttribute("stop-color","red");',
   'export const fade = new KeyframeEffect(document.body, [{opacity:0}],100);',
   'export const sheet = new CSSStyleSheet();',
   'export function fade(el:HTMLElement){el.animate([{opacity:0},{opacity:1}],100);}',
@@ -105,6 +119,22 @@ await check(
   false,
 );
 await check('shared/format.ts', 'export const label = "The sticky summary";', false);
+await check(
+  'src/routes/example.svelte',
+  '<svelte:head><link {...{rel:"icon",href:"/icon.png"}} /></svelte:head>',
+  false,
+);
+await check(
+  'shared/copy.ts',
+  'export const instructions=["Keep hidden", "The drawing is visible", "The sticky summary"];',
+  false,
+);
+await check('shared/copy.ts', 'export const formats={css:"text/css",html:"text/html"};', false);
+await check(
+  'shared/clock.ts',
+  'export function tick(clock:{animate(data:unknown):void}){const frames=[{time:0},{time:1}];clock.animate(frames)}',
+  false,
+);
 const sharedStyle = 'document.body.style.color = "red";';
 await check('shared/format.ts', sharedStyle, true);
 await check('src/lib/ui/format.ts', sharedStyle, false);

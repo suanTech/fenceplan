@@ -1,18 +1,27 @@
 import { readFileSync } from 'node:fs';
 import { relative, sep } from 'node:path';
-import { getStaticValue } from '@eslint-community/eslint-utils';
+import { findVariable, getStaticValue } from '@eslint-community/eslint-utils';
 import { __unstable__loadDesignSystem } from 'tailwindcss';
 import { stylesheet } from './stylesheets.mjs';
 
 // Use the same Tailwind version and theme as the UI, including arbitrary values and variants.
 const theme = readFileSync(new URL(import.meta.resolve('tailwindcss/theme.css')), 'utf8');
 const design = await __unstable__loadDesignSystem(theme);
-function hasUtility(text) {
+function hasUtility(text, node) {
   const tokens = text.trim().split(/\s+/);
   const utilities = tokens.filter((token) => token && design.candidatesToCss([token])[0]);
-  // A single ordinary word such as "visible" inside a sentence is weak evidence.
+  // Class lists can combine project-specific names and utilities. Keep prose such as
+  // "The sticky summary" valid when an ordinary word happens to be a utility.
+  const list = node.parent.type === 'ArrayExpression' ? node.parent : node;
+  const binding = list.parent.id?.name ?? list.parent.key?.name;
+  const classList =
+    (/(?:layout|classes|classNames?|utilities|styles?|variants?|tokens)$/i.test(binding) ||
+      (list.type === 'ArrayExpression' && tokens.some((token) => /[a-z][A-Z_-]/.test(token)))) &&
+    tokens.every((token) => /^[a-z][\w-]*$/.test(token));
   return (
-    utilities.length > 1 || utilities.some((token) => tokens.length === 1 || /[-:[!]/.test(token))
+    utilities.length > 1 ||
+    (classList && utilities.length > 0) ||
+    utilities.some((token) => tokens.length === 1 || /[-:[!]/.test(token))
   );
 }
 
@@ -23,7 +32,7 @@ function stylingProp(name) {
   );
 }
 const paint =
-  /^(?:fill|stroke|stroke-width|strokeWidth|(?:fill|stroke)(?:-opacity|Opacity)|opacity|font-size|font-family|color|stroke-linecap|stroke-linejoin|stroke-dasharray)$/;
+  /^(?:fill|stroke|stroke-width|strokeWidth|(?:fill|stroke)(?:-opacity|Opacity)|opacity|font-size|font-family|color|stroke-linecap|stroke-linejoin|stroke-dasharray|stop-color|stop-opacity|stopColor|stopOpacity|flood-color|flood-opacity|lighting-color|fill-rule|clip-rule|paint-order|vector-effect|color-interpolation)$/;
 const domStyles = new Set([
   'styleSheets',
   'adoptedStyleSheets',
@@ -68,8 +77,21 @@ export default {
         return;
       report(node, 'stylesheet imports');
     }
-    function hasKeyframes(node) {
-      if (node?.type === 'ArrayExpression') return node.elements.some(hasKeyframes);
+    function isStylesheet(rel) {
+      return typeof rel === 'string' && rel.toLowerCase().split(/\s+/).includes('stylesheet');
+    }
+    function hasKeyframes(node, seen = new Set()) {
+      if (!node || seen.has(node)) return false;
+      seen.add(node);
+      if (node.type === 'Identifier') {
+        const variable = findVariable(context.sourceCode.getScope(node), node);
+        const def = variable?.defs[0];
+        return def?.parent?.kind === 'const' && hasKeyframes(def.node.init, seen);
+      }
+      if (['TSAsExpression', 'TSSatisfiesExpression'].includes(node.type))
+        return hasKeyframes(node.expression, seen);
+      if (node?.type === 'ArrayExpression')
+        return node.elements.some((frame) => hasKeyframes(frame, seen));
       if (node?.type !== 'ObjectExpression') return false;
       return node.properties.some((prop) => {
         const name = key(prop);
@@ -92,7 +114,7 @@ export default {
     }
     function checkText(node, text) {
       if (typeof text !== 'string') return;
-      if (hasUtility(text)) context.report({ node, messageId: 'utility' });
+      if (hasUtility(text, node)) context.report({ node, messageId: 'utility' });
       if (/<(?:style\b|[^>]+\s(?:class|style)\s*=)/i.test(text)) report(node, 'styled HTML');
     }
     function attribute(node) {
@@ -100,7 +122,7 @@ export default {
       if (stylingProp(name) || paint.test(name)) report(node, 'styling attributes');
       if (
         name === 'rel' &&
-        (node.value?.[0]?.value ?? value(node.value?.[0]?.expression)) === 'stylesheet'
+        isStylesheet(node.value?.[0]?.value ?? value(node.value?.[0]?.expression))
       )
         report(node, 'stylesheet links');
     }
@@ -147,10 +169,19 @@ export default {
           report(node, 'styling attributes');
       },
       Property(node) {
+        if (
+          key(node) === 'css' &&
+          node.parent.type === 'ObjectExpression' &&
+          (['ArrowFunctionExpression', 'FunctionExpression'].includes(node.value.type) ||
+            node.parent.properties.some((p) =>
+              ['duration', 'delay', 'easing', 'tick'].includes(key(p)),
+            ))
+        )
+          report(node, 'transition CSS');
         const spread = node.parent.parent;
         if (
           ['SvelteSpreadAttribute', 'JSXSpreadAttribute'].includes(spread?.type) &&
-          paint.test(key(node))
+          (paint.test(key(node)) || (key(node) === 'rel' && isStylesheet(value(node.value))))
         )
           report(node, 'spread styling attributes');
         if (stylingProp(key(node))) report(node, 'class and style props');

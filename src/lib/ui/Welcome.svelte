@@ -1,10 +1,15 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { Plus, ArrowRight, Ruler } from '@lucide/svelte';
   import Button from './Button.svelte';
   import AppShell from './AppShell.svelte';
   import Elevation from './Elevation.svelte';
+  let ready = $state(false);
+  onMount(() => {
+    ready = true;
+  });
   function open(mode: 'blank' | 'example') {
     sessionStorage.removeItem('fenceplan:' + mode);
     void goto(resolve('/planner/[mode]', { mode }));
@@ -18,8 +23,10 @@
       <h1>Plan your fence</h1>
       <p>Enter each bay width to see the drawing and total coverage as you measure.</p>
       <div class="actions">
-        <Button onclick={() => open('blank')}><Plus size={18} /> Start blank</Button>
-        <Button variant="primary" onclick={() => open('example')}>
+        <Button disabled={!ready} onclick={() => open('blank')}>
+          <Plus size={18} /> Start blank
+        </Button>
+        <Button disabled={!ready} variant="primary" onclick={() => open('example')}>
           Try example <ArrowRight size={18} />
         </Button>
       </div>
