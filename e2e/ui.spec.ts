@@ -78,6 +78,23 @@ test('UI-2 edit, validate and undo a measurement', async ({ page, prove, hasTouc
     await expect(field).toHaveValue('2100');
     await expect(summary).toContainText('4,500 mm');
   });
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    };
+  });
+  await page.reload();
+  await expect(field).toHaveValue('2100');
+  await field.fill('2250');
+  await field.press('Enter');
+  await prove('Failed storage write warns about unsaved changes with Summary closed', async () => {
+    await expect(summary).toContainText('4,650 mm');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(summary.getByRole('alert')).toContainText('Storage unavailable');
+    await expect(summary.getByRole('alert')).toBeInViewport({ ratio: 1 });
+    const add = (await page.getByRole('button', { name: 'Add bay' }).boundingBox())!;
+    expect(add.y + add.height).toBeLessThanOrEqual((await summary.boundingBox())!.y);
+  });
 });
 
 test('UI-3 planner hierarchy, drawing and sticky summary', async ({ page, prove }) => {
@@ -115,7 +132,22 @@ test('UI-3 planner hierarchy, drawing and sticky summary', async ({ page, prove 
   await drawer.getByRole('button', { name: 'Close' }).click();
   await expect(drawer).toBeHidden();
   const start = (await summary.boundingBox())!;
-  for (let i = 0; i < 10; i++) await page.getByRole('button', { name: 'Add bay' }).click();
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Add bay' }).click();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await prove('Five bay measurements remain separated and selectable', async () => {
+    await expect(summary).toContainText('10,800 mm');
+    const labels = drawing.getByRole('button', { name: /Edit bay/ });
+    await expect(labels).toHaveCount(5);
+    let right = 0;
+    for (const label of await labels.all()) {
+      await expect(label).toBeInViewport({ ratio: 1 });
+      await expect(label).toBeEnabled();
+      const box = (await label.boundingBox())!;
+      expect(box.x).toBeGreaterThan(right);
+      right = box.x + box.width;
+    }
+  });
+  for (let i = 3; i < 10; i++) await page.getByRole('button', { name: 'Add bay' }).click();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await prove('Summary stays pinned when scrolling a long bay list', async () => {
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);

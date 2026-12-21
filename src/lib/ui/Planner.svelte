@@ -90,7 +90,7 @@
         title="Front elevation"
         flush
         caption={widths.length
-          ? 'Select a width to edit it. Measurements exclude posts.'
+          ? 'Select a width to edit. Widths exclude posts.'
           : 'Each bay is the space between two posts.'}
       >
         <DrawingSurface>
@@ -135,7 +135,11 @@
         </Stack>
       </Card>
     </Grid>
-    <StickySummary {coverage} bays={widths.length}>
+    <StickySummary
+      {coverage}
+      bays={widths.length}
+      warning={saved ? undefined : 'Storage unavailable. Reloading loses changes.'}
+    >
       <Button variant="inverse" onclick={() => drawer?.open()}>
         Summary <ChevronUp size={16} />
       </Button>

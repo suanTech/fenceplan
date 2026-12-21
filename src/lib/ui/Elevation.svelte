@@ -87,6 +87,7 @@
         aria-label={'Edit bay ' + (i + 1)}
         onclick={() => select?.(i)}
         class={{ active: active === i }}
+        style:max-width={b.labelWidth + '%'}
         style:left={b.labelX + '%'}
         style:top={labelY + '%'}
       >
@@ -112,7 +113,9 @@
     min-height: 34px;
     padding: 0 9px;
     color: #304c40;
-    white-space: nowrap;
+    width: max-content;
+    white-space: normal;
+    line-height: 1.2;
     font-size: clamp(11px, 1.2vw, 15px);
     box-shadow: 0 2px 4px #0001;
   }

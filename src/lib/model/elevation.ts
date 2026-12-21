@@ -24,6 +24,7 @@ export function elevation(widths: number[]) {
       w,
       width,
       boards,
+      labelWidth: w / 6.8,
       labelX: (start + w / 2) / 6.8,
       underline: `M0 ${height + 19}H${w}`,
       dimension: 'M0 -8V-38 M' + w + ' -8V-38 M0 -28H' + w,

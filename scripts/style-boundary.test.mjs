@@ -30,6 +30,9 @@ async function check(filePath, source, forbidden) {
 }
 
 const components = [
+  '<svg><path {...{fill:"red"}} /></svg>',
+  '<svg><path {...{["stroke"]:"blue"}} /></svg>',
+  '<svg><circle {...{"fill-opacity":0.4}} /></svg>',
   '<script>export let className = "";</script><p>{className}</p>',
   '<script>let { tone } = $props();</script><Button class={["base", tone && "highlighted"]} />',
   '<script>let { active } = $props();</script><div class:active></div>',
@@ -52,6 +55,16 @@ const components = [
   '<svg><path fill="red" stroke="black" /></svg>',
 ];
 const scripts = [
+  'export const fade = new KeyframeEffect(document.body, [{opacity:0}],100);',
+  'export const sheet = new CSSStyleSheet();',
+  'export function fade(el:HTMLElement){el.animate([{opacity:0},{opacity:1}],100);}',
+  'import.meta.glob("./*.css", { eager: true });',
+  'import.meta.glob(["./*.ts", "./*.scss"]);',
+  'import.meta.glob("./*.{css,js}");',
+  'document.body.animate([{opacity:0},{opacity:1}], 100);',
+  'document.body["animate"]({transform:["none","scale(2)"]},100);',
+  'document.querySelector("main")?.animate({opacity:[0,1]},100);',
+  'document.body.setAttribute("stroke-opacity","0.5");',
   'import "./other.css";',
   'import "tailwindcss";',
   'export const load = (name:string) => import(`./${name}.css`);',
@@ -86,6 +99,27 @@ for (const [extension, cases] of [
     await check('src/lib/ui/Fixture.' + extension, source, false);
   }
 }
+await check(
+  'shared/format.ts',
+  'export function tick(clock: {animate(o:{time:number}):void}) {clock.animate({time:2})}',
+  false,
+);
+await check('shared/format.ts', 'export const label = "The sticky summary";', false);
+const sharedStyle = 'document.body.style.color = "red";';
+await check('shared/format.ts', sharedStyle, true);
+await check('src/lib/ui/format.ts', sharedStyle, false);
+await check('shared/format.ts', 'export const data = {color:"red",opacity:1,fill:12};', false);
+await check(
+  'shared/format.ts',
+  'export const load = import.meta.glob("./*.json",{eager:true});',
+  false,
+);
+await check(
+  'shared/format.ts',
+  'export function tick(clock: { animate(t:number):void }) { clock.animate(42); }',
+  false,
+);
+await check('shared/view.svelte', '<svg><path {...{d:"M0 0H1"}} /></svg>', false);
 const entry = '<script>import "../lib/ui/theme.css";</script>';
 await check('src/routes/+layout.svelte', entry, false);
 await check('src/routes/+layout.svelte', '<script>import "$lib/ui/theme.css";</script>', false);

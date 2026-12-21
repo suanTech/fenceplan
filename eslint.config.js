@@ -21,13 +21,19 @@ export default defineConfig(
   { languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   { files: ['**/*.svelte'], languageOptions: { parserOptions: { parser: ts.parser } } },
   {
-    files: ['src/**/*.html', 'static/**/*.html'],
+    files: ['**/*.html'],
     languageOptions: { parser: svelteParser },
     rules: { 'svelte/no-raw-special-elements': 'off' },
   },
   {
-    files: ['{src,static}/**/*.{svelte,html,ts,js,mjs,cjs,mts,cts,tsx,jsx}'],
-    ignores: ['src/lib/ui/**'],
+    files: ['**/*.{svelte,html,ts,js,mjs,cjs,mts,cts,tsx,jsx}'],
+    // The lint implementation and fixture strings reference CSS. The offline report embeds its own styles.
+    ignores: [
+      'src/lib/ui/**',
+      'scripts/style-boundary.test.mjs',
+      'scripts/ui-styling.mjs',
+      'scripts/report.mjs',
+    ],
     plugins: { fenceplan: { rules: { 'ui-styling': uiStyling } } },
     rules: { 'fenceplan/ui-styling': 'error' },
   },

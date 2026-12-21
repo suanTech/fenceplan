@@ -8,7 +8,12 @@ import { stylesheet } from './stylesheets.mjs';
 const theme = readFileSync(new URL(import.meta.resolve('tailwindcss/theme.css')), 'utf8');
 const design = await __unstable__loadDesignSystem(theme);
 function hasUtility(text) {
-  return text.split(/\s+/).some((token) => token && design.candidatesToCss([token])[0]);
+  const tokens = text.trim().split(/\s+/);
+  const utilities = tokens.filter((token) => token && design.candidatesToCss([token])[0]);
+  // A single ordinary word such as "visible" inside a sentence is weak evidence.
+  return (
+    utilities.length > 1 || utilities.some((token) => tokens.length === 1 || /[-:[!]/.test(token))
+  );
 }
 
 function stylingProp(name) {
@@ -17,7 +22,8 @@ function stylingProp(name) {
     /(?:Class(?:Names?|List|es)?|Styles?|-(?:class|style)(?:-name)?)$/.test(name)
   );
 }
-const paint = /^(?:fill|stroke|stroke-width|strokeWidth|opacity|font-size|font-family|color)$/;
+const paint =
+  /^(?:fill|stroke|stroke-width|strokeWidth|(?:fill|stroke)(?:-opacity|Opacity)|opacity|font-size|font-family|color|stroke-linecap|stroke-linejoin|stroke-dasharray)$/;
 const domStyles = new Set([
   'styleSheets',
   'adoptedStyleSheets',
@@ -61,6 +67,28 @@ export default {
       )
         return;
       report(node, 'stylesheet imports');
+    }
+    function hasKeyframes(node) {
+      if (node?.type === 'ArrayExpression') return node.elements.some(hasKeyframes);
+      if (node?.type !== 'ObjectExpression') return false;
+      return node.properties.some((prop) => {
+        const name = key(prop);
+        return (
+          paint.test(name) ||
+          /^(?:transform|translate|rotate|scale|filter|background\w*|margin\w*|padding\w*|width|height|top|left|right|bottom|clipPath|boxShadow|border\w*|--.+)$/.test(
+            name,
+          )
+        );
+      });
+    }
+    function checkGlob(node, patterns) {
+      for (const pattern of [patterns].flat()) {
+        if (typeof pattern !== 'string' || pattern.startsWith('!')) continue;
+        const extensions = pattern.match(/\.\{([^}]+)\}$/)?.[1];
+        if (extensions) {
+          for (const ext of extensions.split(',')) checkImport(node, '.' + ext);
+        } else checkImport(node, pattern);
+      }
     }
     function checkText(node, text) {
       if (typeof text !== 'string') return;
@@ -119,15 +147,40 @@ export default {
           report(node, 'styling attributes');
       },
       Property(node) {
+        const spread = node.parent.parent;
+        if (
+          ['SvelteSpreadAttribute', 'JSXSpreadAttribute'].includes(spread?.type) &&
+          paint.test(key(node))
+        )
+          report(node, 'spread styling attributes');
         if (stylingProp(key(node))) report(node, 'class and style props');
       },
       MemberExpression(node) {
         const name = key(node);
         if (domStyles.has(name) || stylingProp(name)) report(node, 'programmatic styling');
       },
+      NewExpression(node) {
+        if (node.callee.name === 'KeyframeEffect' || node.callee.name === 'CSSStyleSheet')
+          report(node, 'CSS and DOM animations');
+      },
       CallExpression(node) {
         const callee = node.callee;
         const name = callee.type === 'Identifier' ? callee.name : key(callee);
+        if (callee.type === 'MemberExpression') {
+          if (
+            ['glob', 'globEager'].includes(name) &&
+            callee.object.type === 'MetaProperty' &&
+            callee.object.meta.name === 'import'
+          ) {
+            checkGlob(node, value(node.arguments[0]));
+          }
+          if (name === 'animate') {
+            const receiver = callee.object;
+            const frames = node.arguments[0];
+            const target = receiver.type === 'MemberExpression' ? receiver.object : receiver;
+            if (target.name === 'document' || hasKeyframes(frames)) report(node, 'DOM animations');
+          }
+        }
         if (
           ![
             'require',
