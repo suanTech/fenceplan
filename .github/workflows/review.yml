@@ -51,7 +51,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: suanTech/ai-review@b959aada106ff90cbfda1a6c82816ac0a4b8d4a1
+      - uses: suanTech/ai-review@f43e182b6cb4e3939d66d60f2dcf40c1976115ac
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           github_token: ${{ github.token }}
