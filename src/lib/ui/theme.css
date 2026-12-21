@@ -1,0 +1,78 @@
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source "./**/*.svelte";
+html {
+  scroll-padding-block: 88px 100px;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f4f6f3;
+  color: #1b3028;
+  font:
+    15px/1.45 system-ui,
+    sans-serif;
+  --green: #116649;
+  --line: #dce4dd;
+  --soft: #64756d;
+  font-variant-numeric: tabular-nums;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button,
+a {
+  background: white;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 9px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  text-decoration: none;
+  color: var(--green);
+}
+button:hover,
+a:hover {
+  background: #ecf5ef;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid #409d72;
+  outline-offset: 3px;
+}
+h1,
+h2 {
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  margin: 0;
+}
+h2 {
+  font-size: 18px;
+}
+.card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 2px 5px #17392008;
+}
+h1 {
+  font-size: clamp(21px, 3vw, 28px);
+}
+h3 {
+  font-size: 14px;
+  margin: 0;
+}

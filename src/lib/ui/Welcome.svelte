@@ -2,7 +2,8 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { Plus, ArrowRight, Ruler } from '@lucide/svelte';
-  import Shell from './Shell.svelte';
+  import Button from './Button.svelte';
+  import AppShell from './AppShell.svelte';
   import Elevation from './Elevation.svelte';
   function open(mode: 'blank' | 'example') {
     sessionStorage.removeItem('fenceplan:' + mode);
@@ -10,28 +11,28 @@
   }
 </script>
 
-<Shell>
+<AppShell>
   <section class="card">
     <div class="intro">
       <small><Ruler size={18} /> Timber fencing</small>
       <h1>Plan your fence</h1>
       <p>Enter each bay width to see the drawing and total coverage as you measure.</p>
       <div class="actions">
-        <button onclick={() => open('blank')}><Plus size={18} /> Start blank</button>
-        <button class="primary" onclick={() => open('example')}>
+        <Button onclick={() => open('blank')}><Plus size={18} /> Start blank</Button>
+        <Button variant="primary" onclick={() => open('example')}>
           Try example <ArrowRight size={18} />
-        </button>
+        </Button>
       </div>
       <aside>Drafts stay in this tab. Starting again replaces that draft.</aside>
     </div>
     <div class="drawing"><Elevation widths={[2400, 2100]} /><b>4,500 mm · 2 bays</b></div>
   </section>
-</Shell>
+</AppShell>
 
 <style>
   section {
     display: grid;
-    margin: clamp(18px, 7vh, 84px) auto;
+    margin: 0 auto;
     max-width: 1120px;
   }
   .intro {
@@ -62,19 +63,6 @@
   }
   .actions {
     flex-wrap: wrap;
-  }
-  button {
-    flex: auto;
-    font-size: 14px;
-    min-height: 48px;
-    padding: 0 10px;
-  }
-  .primary {
-    color: white;
-    background: var(--green);
-  }
-  .primary:hover {
-    background: #0b4937;
   }
   .drawing {
     padding: 38px 5% 24px;
