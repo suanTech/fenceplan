@@ -26,7 +26,3 @@ npm run verify
 ```
 
 Local runs replace `artifacts/latest/index.html`. CI skips screenshots.
-
-## Contributing
-
-Start with a failing Playwright journey. Link the issue in the PR, mirror its browser IDs in [`e2e/criteria.json`](e2e/criteria.json) and use `prove` for each visible outcome. Keep styles in [`src/lib/ui`](src/lib/ui).
