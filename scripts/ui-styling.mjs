@@ -9,18 +9,21 @@ import { stylesheet } from './stylesheets.mjs';
 const theme = readFileSync(new URL(import.meta.resolve('tailwindcss/theme.css')), 'utf8');
 const design = await __unstable__loadDesignSystem(theme);
 const cssProperties = new Set(css.all);
-function hasUtilityVariant(list, node, tokens) {
+function hasUtilityVariant(list, node, tokens, binding, value) {
   if (
     list.type !== 'ArrayExpression' ||
+    /(?:labels|messages|instructions|captions|descriptions)$/i.test(binding) ||
     tokens.length < 2 ||
     !/^[a-z][\w-]*$/.test(tokens[0]) ||
     !design.candidatesToCss(tokens.slice(1)).every(Boolean)
   )
     return false;
-  // A shared class plus different utilities distinguishes variants from prose.
+  // Infer variants from a shared class and different utility suffixes outside copy fields.
   return list.elements.some((item) => {
-    if (item === node || typeof item?.value !== 'string') return false;
-    const other = item.value.trim().split(/\s+/);
+    if (!item || item === node) return false;
+    const sibling = value(item);
+    if (typeof sibling !== 'string') return false;
+    const other = sibling.trim().split(/\s+/);
     return (
       other[0] === tokens[0] &&
       other.some((token) => !tokens.includes(token)) &&
@@ -28,7 +31,7 @@ function hasUtilityVariant(list, node, tokens) {
     );
   });
 }
-function hasUtility(text, node) {
+function hasUtility(text, node, value) {
   const tokens = text.trim().split(/\s+/);
   const utilities = tokens.filter((token) => token && design.candidatesToCss([token])[0]);
   // Class lists can combine project-specific names and utilities. Keep prose such as
@@ -41,7 +44,8 @@ function hasUtility(text, node) {
     tokens.every((token) => /^[a-z][\w-]*$/.test(token));
   return (
     utilities.length > 1 ||
-    (utilities.length > 0 && (classList || hasUtilityVariant(list, node, tokens))) ||
+    (utilities.length > 0 &&
+      (classList || hasUtilityVariant(list, node, tokens, binding, value))) ||
     utilities.some((token) => tokens.length === 1 || /[-:[!]/.test(token))
   );
 }
@@ -138,7 +142,7 @@ export default {
     }
     function checkText(node, text) {
       if (typeof text !== 'string') return;
-      if (hasUtility(text, node)) context.report({ node, messageId: 'utility' });
+      if (hasUtility(text, node, value)) context.report({ node, messageId: 'utility' });
       if (/<(?:style\b|[^>]+\s(?:class|style)\s*=)/i.test(text)) report(node, 'styled HTML');
     }
     function attribute(node) {

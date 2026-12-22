@@ -62,6 +62,7 @@ const components = [
   '<svg><path fill="red" stroke="black" /></svg>',
 ];
 const scripts = [
+  'export const options = [`bay flex`, `bay hidden`];',
   'export const options = ["bay flex", "bay hidden"];',
   'export function resize(el:Element){el.animate({fontSize:["10px","20px"]},1000)}',
   'export function resize(el:Element){el.animate([{letterSpacing:"1px"},{letterSpacing:"2px"}],1000)}',
@@ -139,6 +140,7 @@ await check(
   '<script>const rel="icon";</script><svelte:head><link {rel} href="/icon.png" /></svelte:head>',
   false,
 );
+await check('shared/copy.ts', 'export const labels=["keep hidden", "keep visible"];', false);
 await check('shared/copy.ts', 'export const labels=["keep hidden", "stay visible"];', false);
 await check('shared/copy.ts', 'export const formats={css:"text/css",html:"text/html"};', false);
 await check(
