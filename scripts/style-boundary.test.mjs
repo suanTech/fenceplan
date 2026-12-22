@@ -30,6 +30,8 @@ async function check(filePath, source, forbidden) {
 }
 
 const components = [
+  '<Button --green="#ff0000" />',
+  '<script>const rel = "stylesheet";</script><svelte:head><link {rel} href="/styles.css" /></svelte:head>',
   '<svelte:head><link {...{rel:"stylesheet", href:"https://example.com/a.css"}} /></svelte:head>',
   '<svelte:head><link {...{rel:"alternate StyleSheet"}} href="/site.css" /></svelte:head>',
   '<script>function fade(){return {duration:100, css:t=>"opacity: "+t}}</script><div transition:fade></div>',
@@ -60,6 +62,9 @@ const components = [
   '<svg><path fill="red" stroke="black" /></svg>',
 ];
 const scripts = [
+  'export const options = ["bay flex", "bay hidden"];',
+  'export function resize(el:Element){el.animate({fontSize:["10px","20px"]},1000)}',
+  'export function resize(el:Element){el.animate([{letterSpacing:"1px"},{letterSpacing:"2px"}],1000)}',
   'export const options = ["row-wrapper hidden"];',
   'export const options = ["rowWrapper flex"];',
   'export const layout = ["bay flex", "rowWrapper hidden"];',
@@ -129,6 +134,12 @@ await check(
   'export const instructions=["Keep hidden", "The drawing is visible", "The sticky summary"];',
   false,
 );
+await check(
+  'src/routes/Icon.svelte',
+  '<script>const rel="icon";</script><svelte:head><link {rel} href="/icon.png" /></svelte:head>',
+  false,
+);
+await check('shared/copy.ts', 'export const labels=["keep hidden", "stay visible"];', false);
 await check('shared/copy.ts', 'export const formats={css:"text/css",html:"text/html"};', false);
 await check(
   'shared/clock.ts',

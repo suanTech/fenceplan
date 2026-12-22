@@ -2,11 +2,32 @@ import { readFileSync } from 'node:fs';
 import { relative, sep } from 'node:path';
 import { findVariable, getStaticValue } from '@eslint-community/eslint-utils';
 import { __unstable__loadDesignSystem } from 'tailwindcss';
+import css from 'known-css-properties';
 import { stylesheet } from './stylesheets.mjs';
 
 // Use the same Tailwind version and theme as the UI, including arbitrary values and variants.
 const theme = readFileSync(new URL(import.meta.resolve('tailwindcss/theme.css')), 'utf8');
 const design = await __unstable__loadDesignSystem(theme);
+const cssProperties = new Set(css.all);
+function hasUtilityVariant(list, node, tokens) {
+  if (
+    list.type !== 'ArrayExpression' ||
+    tokens.length < 2 ||
+    !/^[a-z][\w-]*$/.test(tokens[0]) ||
+    !design.candidatesToCss(tokens.slice(1)).every(Boolean)
+  )
+    return false;
+  // A shared class plus different utilities distinguishes variants from prose.
+  return list.elements.some((item) => {
+    if (item === node || typeof item?.value !== 'string') return false;
+    const other = item.value.trim().split(/\s+/);
+    return (
+      other[0] === tokens[0] &&
+      other.some((token) => !tokens.includes(token)) &&
+      design.candidatesToCss(other.slice(1)).every(Boolean)
+    );
+  });
+}
 function hasUtility(text, node) {
   const tokens = text.trim().split(/\s+/);
   const utilities = tokens.filter((token) => token && design.candidatesToCss([token])[0]);
@@ -20,7 +41,7 @@ function hasUtility(text, node) {
     tokens.every((token) => /^[a-z][\w-]*$/.test(token));
   return (
     utilities.length > 1 ||
-    (classList && utilities.length > 0) ||
+    (utilities.length > 0 && (classList || hasUtilityVariant(list, node, tokens))) ||
     utilities.some((token) => tokens.length === 1 || /[-:[!]/.test(token))
   );
 }
@@ -95,7 +116,10 @@ export default {
       if (node?.type !== 'ObjectExpression') return false;
       return node.properties.some((prop) => {
         const name = key(prop);
+        if (typeof name !== 'string') return false;
+        const property = name.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase());
         return (
+          cssProperties.has(property) ||
           paint.test(name) ||
           /^(?:transform|translate|rotate|scale|filter|background\w*|margin\w*|padding\w*|width|height|top|left|right|bottom|clipPath|boxShadow|border\w*|--.+)$/.test(
             name,
@@ -119,10 +143,15 @@ export default {
     }
     function attribute(node) {
       const name = node.key.name;
-      if (stylingProp(name) || paint.test(name)) report(node, 'styling attributes');
+      if (name.startsWith('--') || stylingProp(name) || paint.test(name))
+        report(node, 'styling attributes');
       if (
         name === 'rel' &&
-        isStylesheet(node.value?.[0]?.value ?? value(node.value?.[0]?.expression))
+        isStylesheet(
+          node.type === 'SvelteShorthandAttribute'
+            ? value(node.value)
+            : (node.value?.[0]?.value ?? value(node.value?.[0]?.expression)),
+        )
       )
         report(node, 'stylesheet links');
     }
