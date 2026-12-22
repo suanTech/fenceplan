@@ -26,3 +26,11 @@ npm run verify
 ```
 
 Local runs replace `artifacts/latest/index.html`. CI skips screenshots.
+
+## UI styling
+
+Run `npm run dev` and open `/showcase` to inspect the controls. Production returns 404 for this route.
+
+Keep stylesheets, Tailwind utilities, SVG paint and DOM styling in `src/lib/ui/`. Use typed props and snippets to compose controls elsewhere. Pass explicit props when forwarding data from a route or feature. The rule rejects opaque spreads because they can forward classes and styles. The only CSS import allowed outside UI is a side-effect import of `src/lib/ui/theme.css` in `src/routes/+layout.svelte`.
+
+`npm run lint` checks application syntax, scans for misplaced stylesheets and runs paired boundary fixtures. The Tailwind check uses the pinned compiler to recognize utility tokens in script strings. It can also flag ordinary words that are valid utility names. Runtime-generated strings and indirect DOM access are outside the reach of static checks.

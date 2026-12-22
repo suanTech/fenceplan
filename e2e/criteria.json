@@ -7,5 +7,10 @@
     "QA-1": "Prove the harness on the blank and example paths from #2. Open the report and follow every link to the correct state. Verify the two viewport screenshots are distinct and readable.",
     "QA-2": "Exercise a deliberately failing browser assertion. The report shows the failed step, its screenshot and trace, and leaves the item unchecked.",
     "QA-3": "Run an adversarial pass on the example with a narrow viewport and a reload. Record attempted actions, observable results and any reproducible defect."
+  },
+  "4": {
+    "UI-1": "Render the prototype controls in a development-only showcase. Capture default, selected, loading, disabled, missing, overridden and invalid states.",
+    "UI-2": "Operate the measurement field with touch and keyboard. Check numeric input, accessible label and unit, visible focus, inline errors and a reachable undo action.",
+    "UI-3": "Compose the planner using the extracted components. Verify the visual hierarchy, drawing area and sticky summary at both widths."
   }
 }

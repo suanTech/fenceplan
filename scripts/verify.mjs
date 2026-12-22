@@ -1,4 +1,4 @@
-import { preview } from 'vite';
+import { createServer, preview } from 'vite';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { join, resolve } from 'node:path';
@@ -37,6 +37,10 @@ const run = sha + '/' + (process.env.GITHUB_RUN_ID || 'local') + '-' + randomUUI
 const latest = resolve('artifacts/latest');
 fs.mkdirSync('artifacts', { recursive: true });
 const root = fs.mkdtempSync(resolve('artifacts/.run-'));
+const dev = await createServer({
+  server: { host: '127.0.0.1', port: 0, strictPort: true, hmr: false },
+});
+await dev.listen();
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, strictPort: true } });
 const origin = server.resolvedUrls.local[0];
 console.log('Isolated preview', origin);
@@ -49,6 +53,7 @@ async function suite(name, args, expected) {
     PROOF_DIR: dir,
     PROOF_RUN: run,
     PREVIEW_URL: origin,
+    SHOWCASE_URL: dev.resolvedUrls.local[0],
   };
   delete env.GH_TOKEN;
   const child = spawn(
@@ -119,6 +124,7 @@ try {
   const app = await suite('app', ['--grep-invert', '^(.* )(QA-1|QA-2|PROBE-1) '], expected);
   if (capture) await verifyLocalEvidence(app, expected);
 } finally {
+  await dev.close();
   await server.close();
   if (capture) {
     const index = join(root, 'index.html');
